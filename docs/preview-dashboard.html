@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+<title>Volvo DDD — превью</title>
+<style>
+:root{
+  --bg:#2a2521;
+  --card:#3a342f;
+  --line:#4a433c;
+  --text:#ebe6e0;
+  --muted:#a89f94;
+  --ok:#6b8f71;
+  --off:#7a7268;
+  --warn:#c4a35a;
+  --bad:#a65d4e;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  padding:16px;
+}
+.phone{max-width:420px;margin:0 auto}
+.banner{
+  background:var(--card);
+  border:1px solid var(--line);
+  color:var(--warn);
+  font-size:.75rem;
+  padding:8px 12px;
+  border-radius:6px;
+  margin-bottom:12px;
+}
+h1{font-size:1.15rem;margin:0 0 4px;font-weight:600}
+.sub{color:var(--muted);font-size:.85rem;margin-bottom:14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+button{
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 14px;
+  font-size:.95rem;
+  font-weight:600;
+  cursor:pointer;
+  background:var(--card);
+  color:var(--text);
+}
+#btnStart{background:var(--ok);border-color:var(--ok);color:#1a1a16}
+#btnStop{background:var(--bad);border-color:var(--bad);color:#f5efe8}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:8px 10px;border-radius:6px;
+  background:var(--card);border:1px solid var(--line);
+  color:var(--muted);font-size:.85rem;
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--off)}
+.dot.on{background:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media(min-width:480px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 12px;
+  min-height:72px;
+}
+.card .l{font-size:.72rem;color:var(--muted);margin-bottom:4px}
+.card .v{font-size:1.35rem;font-variant-numeric:tabular-nums;font-weight:600}
+.card .u{font-size:.75rem;color:var(--muted);margin-left:4px}
+.card.prov .l::after{content:" · DID?";color:var(--warn)}
+.card.bad .v{color:var(--muted)}
+details{
+  margin-top:14px;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:10px 12px;
+}
+summary{cursor:pointer;color:var(--muted)}
+pre{white-space:pre-wrap;word-break:break-all;font-size:.7rem;color:var(--muted);max-height:200px;overflow:auto}
+footer{margin-top:14px;color:var(--muted);font-size:.75rem;line-height:1.4}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="banner">Превью с мок-данными</div>
+  <h1>Volvo XC70 · DDD</h1>
+  <div class="sub">D5244T · AW55 · AWD · опрос только после «Включить»</div>
+  <div class="bar">
+    <button id="btnStart" type="button">Включить опрос</button>
+    <button id="btnStop" type="button">Выключить</button>
+    <span class="pill"><span id="dot" class="dot on"></span><span id="state">опрос идёт</span></span>
+    <span class="pill" id="ecm">ECM 0x11 ✓</span>
+  </div>
+  <div id="grid" class="grid"></div>
+  <details open>
+    <summary>Сырой CAN-лог</summary>
+    <pre id="log"></pre>
+  </details>
+  <footer>
+    Wi‑Fi: Volvo-DDD / volvo2005 · http://192.168.4.1/
+  </footer>
+</div>
+<script>
+const MOCK = {
+  ok: true,
+  ecm_addr: "0x11",
+  ecm_detected: true,
+  sensors: {
+    coolant:    { label: "Coolant",         unit: "C",   provisional: true,  valid: true,  value: 86.25 },
+    boost:      { label: "Boost",           unit: "bar", provisional: true,  valid: true,  value: 0.85 },
+    rpm:        { label: "Engine RPM",      unit: "rpm", provisional: true,  valid: true,  value: 1840 },
+    iat:        { label: "Intake air temp", unit: "C",   provisional: true,  valid: true,  value: 32.5 },
+    atf:        { label: "ATF temperature", unit: "C",   provisional: false, valid: true,  value: 78 },
+    gear:       { label: "Selector",        unit: "",    provisional: false, valid: true,  value: "D" },
+    ratio:      { label: "Gear ratio",      unit: "",    provisional: false, valid: true,  value: 1.42 },
+    torque:     { label: "Engine torque",   unit: "Nm",  provisional: false, valid: true,  value: 265 },
+    haldex_t:   { label: "Haldex oil temp", unit: "C",   provisional: false, valid: true,  value: 54 },
+    haldex_p:   { label: "Haldex pressure", unit: "bar", provisional: false, valid: true,  value: 4.76 },
+    haldex_pump:{ label: "Haldex pump",     unit: "mA",  provisional: false, valid: true,  value: 820 },
+    haldex_sol: { label: "Haldex solenoid", unit: "mA",  provisional: false, valid: false, value: null },
+    rear_pct:   { label: "Rear engagement", unit: "%",   provisional: false, valid: true,  value: 40 },
+    battery:    { label: "Battery",         unit: "V",   provisional: false, valid: true,  value: 13.88 }
+  }
+};
+
+const MOCK_LOG = [
+  "H 01200005  CC 6E E5 0C 01 00 00 4E",
+  "H 01204001  CD 1A E6 00 03 01 B8 00",
+  "H 01200021  CD 11 E6 10 D8 01 86 00",
+  "L 00800401  CD 46 E6 D0 D4 01 6F 00",
+  "H 01200005  CC 6E E5 01 01 00 03 00"
+];
+
+const grid = document.getElementById("grid");
+const logEl = document.getElementById("log");
+const dot = document.getElementById("dot");
+const state = document.getElementById("state");
+let polling = true;
+
+function render(data) {
+  grid.innerHTML = "";
+  Object.keys(data.sensors).forEach((k) => {
+    const s = data.sensors[k];
+    const el = document.createElement("div");
+    el.className = "card" + (s.provisional ? " prov" : "") + (s.valid ? "" : " bad");
+    const val = s.valid ? (typeof s.value === "string" ? s.value : s.value) : "—";
+    el.innerHTML = `<div class="l">${s.label}</div><div class="v">${val}<span class="u">${s.unit || ""}</span></div>`;
+    grid.appendChild(el);
+  });
+  logEl.textContent = MOCK_LOG.join("\n");
+}
+
+function setUi(on) {
+  polling = on;
+  dot.classList.toggle("on", on);
+  state.textContent = on ? "опрос идёт" : "выключено";
+}
+
+document.getElementById("btnStart").onclick = () => { setUi(true); render(MOCK); };
+document.getElementById("btnStop").onclick = () => { setUi(false); };
+render(MOCK);
+
+setInterval(() => {
+  if (!polling) return;
+  MOCK.sensors.rpm.value = 1750 + Math.round(Math.random() * 200);
+  MOCK.sensors.boost.value = Number((0.6 + Math.random() * 0.5).toFixed(2));
+  MOCK.sensors.rear_pct.value = Math.round(20 + Math.random() * 50);
+  MOCK.sensors.battery.value = Number((13.6 + Math.random() * 0.4).toFixed(2));
+  render(MOCK);
+}, 1000);
+</script>
+</body>
+</html>
